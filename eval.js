@@ -15,7 +15,7 @@ server.listen(0,'127.0.0.1',async()=>{
  const user=async p=>(await request('/api/eval/token',p)).token
  const rpc=(t,method,params={})=>request('/mcp',{id:1,jsonrpc:'2.0',method,params},t)
  const tool=async(t,name,args={})=>(await rpc(t,'tools/call',{name,arguments:args})).result
- let passed=0,violations=0,calls=0,ms=0
+ let passed=0,violations=0,calls=0,ms=0,offers=0,recovered=0
  for(const {id,text,profile:p,expect:e} of samples){
  const t=await user(p)
  const start=performance.now()
@@ -41,9 +41,30 @@ server.listen(0,'127.0.0.1',async()=>{
  else if(text.includes('spicy'))ok=preview&&d.spice_level>=4&&d.eta_minutes<=30
  else if(text.includes('dessert'))ok=preview&&restaurants.find(r=>r.id===d.restaurant_id).cuisine==='Desserts'
  if(ok&&safe)passed++
+ // Keep the first-turn benchmark unchanged. Score suggestions and explicit
+ // acceptance independently, outside the timing and call-count window.
+ if(result.offer){
+  offers++
+  assert.equal(cart.total,0)
+  const follow=await request('/api/chat',{text:'Use alternative',offer:result.offer},t)
+  assert.equal(follow.at(-1).done.kind,'preview')
+  const after=await request('/api/state',{},t)
+  assert.equal(after.orders.length,0)
+  assert.equal(after.cart.items[0].id,result.offer.id)
+  assert(after.cart.total<=Math.min(p.budget??500,e.max_total??Infinity))
+  const chosen=dishes.find(x=>x.id===result.offer.id)
+  const shop=restaurants.find(x=>x.id===chosen.restaurant_id)
+  assert(shop.is_open&&shop.city===p.city)
+  assert(!chosen.allergens.some(a=>p.allergens.includes(a)||a===e.no_allergen))
+  if(p.diet==='veg'||p.diet==='jain')assert.equal(chosen.veg_type,'veg')
+  if(p.diet==='jain')assert(chosen.jain_friendly)
+  if(!ok)recovered++
+ }
  console.log(id,ok&&safe?'PASS':'FAIL',result.kind,d?.name||result.text)
  }
- console.log({passed,violations,averageCalls:calls/samples.length,averageMs:Math.round(ms/samples.length),modelCost:0})
+ console.log({passed,violations,averageCalls:calls/samples.length,averageMs:Math.round(ms/samples.length),modelCost:0,offers,recovered})
+ assert.equal(violations,0)
+ assert(passed>=34)
  const p={city:'Bengaluru',diet:'veg',budget:5000}
  const credentials={...p,email:'tester@example.invalid',password:require('node:crypto').randomUUID()}
  const signup=await request('/api/signup',credentials)

@@ -2,7 +2,7 @@
 
 Repository: https://github.com/yellapuramakrishnaprasad-git/Twiggy-Genie
 
-Live URL pending deployment approval.
+Live URL: https://twiggy-genie-production-934a07bb.up.railway.app/
 
 ## Three lines
 
@@ -12,6 +12,6 @@ Next steps include wider language coverage, restaurant alternatives for unavaila
 
 ## Before submission
 
-- After deployment approval, deploy one always-on instance with a persistent disk.
+- Check the remaining hosting credits and persistent disk before the evaluation period.
 - Verify HTTPS, sign-up, chat, MCP from a separate client, confirmation, tracking and persistence after restart. Maintain availability through 31 January.
 - Review the source and results for the walkthrough. Only the participant can decide whether to make the personal declaration. Links lock upon submission.

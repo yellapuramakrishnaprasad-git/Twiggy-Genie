@@ -1,6 +1,7 @@
 .git
 *.sqlite*
 .env*
+!.env.example
 node_modules
 *.csv
 *.log

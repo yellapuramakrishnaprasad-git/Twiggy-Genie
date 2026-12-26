@@ -1,5 +1,6 @@
 *.sqlite*
 .env*
+!.env.example
 node_modules/
 *.log
 twiggy_genie_v1/*.csv

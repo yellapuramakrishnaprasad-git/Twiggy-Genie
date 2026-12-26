@@ -19,6 +19,10 @@ Travel time equals Haversine kilometres at 20 km/h rounded up to minutes. Add pr
 
 ## Decisions and consent
 
+planner.js interprets catalogue names, budget and ETA phrases, dietary restrictions and allergen aliases. commerce.js merges these restrictions into the SQLite user state on successful cart writes. A new limit can tighten the current one. Allergen exclusions are combined, totals and ETA use the smaller ceiling and diet uses the stricter category. The server checks the entire proposed cart before saving. Emptying the cart or completing checkout resets these temporary limits. An unsuccessful edit retains the existing limits and cart.
+
+If there is no match, a second search relaxes the requested dish and cuisine and can reduce quantity. It retains safety, price, ETA and spice filters. The UI displays an offer without writing the cart. Selecting it sends a fresh add or edit through the normal commerce checks. Prices and eligibility come from the server. The offer is a suggestion, never an authorization to order.
+
 genie.js is a deterministic parser and tool planner. It extracts common English and Hinglish quantities, dish names, cuisine, spice, budget, ETA and exclusions. It asks for a dish when no intent is identifiable, or when an edit lacks a target. It ranks matches by rating and ETA, using price for “light”. This heuristic does not estimate nutrition. The previous order's first item powers “my usual”. Complex negations, unsupported ingredients and arbitrary dish names can be misunderstood. Put safety-critical restrictions in the profile. Review the preview.
 
 The preview issues a random UUID stored only in that user's state, expiring in five minutes. A new preview replaces it. Cart and profile changes invalidate it. Successful checkout consumes it. Above ₹2,000 the first approval rotates the UUID without creating an order. A second approval is necessary. Chat accepts only a standalone affirmative with the current preview token. External MCP clients are responsible for collecting human approval. The server can verify the token but cannot prove a person said yes.
@@ -29,4 +33,4 @@ The stateless Streamable HTTP handler supports initialize, initialized notificat
 
 ## Review before release
 
-The implementation uses hand-written protocol handling. Automated HTTP tests exercise JSON-RPC, but interoperability with an independent MCP client and browser voice support still need verification. Keep database files and bearer tokens out of Git. Use synthetic addresses for the demo.
+The implementation uses hand-written protocol handling. An independent official SDK client exercises all nine tools over Streamable HTTP. Browser speech depends on platform support. Automated speech input uses a simulated recognition result. Keep database files and bearer tokens out of Git. Use synthetic addresses for the demo.

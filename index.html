@@ -12,7 +12,10 @@ Tell me your cravings, budget and how soon you want it.
 <div id="choices" class="row"><button>Spicy under ₹300</button><button>Masala dosa</button><button>Jain lunch</button><button>Dessert under ₹150</button><button>My usual</button></div></div></div>
 <div id="actions" class="row" hidden><button id="yes" class="primary">Yes, confirm</button><button id="no">No</button></div>
 <form class="row" id="compose"><input id="prompt" required maxlength="500" placeholder="Ask Genie…" aria-label="Message"><button id="mic" type="button" title="Voice input">Mic</button><button class="primary">Send ↑</button></form>
-<div class="row"><small>Simulated delivery · Review before ordering</small><small><input type="checkbox" id="speak"> Read aloud</small></div></section>
+<div class="row"><small>Simulated delivery · Review before ordering</small><label style="margin:0"><input style="width:auto" type="checkbox" id="speak"> Read aloud</label><small role="status" id="voice"></small></div>
+<details><summary style="cursor:pointer;font-size:13px">Voice and Hinglish</summary>
+<small>Mic uses your browser’s speech service. Try a sample transcript without using the microphone, then review the message before sending.</small>
+<button id="example" type="button">Try a Hinglish transcript</button></details></section>
 <aside><h2>Your bag</h2><div id="prefs">Sign in to save your preferences</div><div id="items"></div>
 <div id="empty"><svg width="80" height="80" viewBox="0 0 80 80" fill="none" stroke="#153d33" stroke-width="3"><path d="M15 25H65L71 72H9Z" fill="#ffb78b"/><path d="M27 32V19A13 13 0 0 1 53 19V32M30 48Q40 61 50 48"/><circle cx="29" cy="41" r="1"/><circle cx="51" cy="41" r="1"/></svg>Your bag is empty<br><small>Ask Genie to find your first dish.</small></div>
 <div id="total" class="row"><b>Total</b><b id="sum">₹0</b></div><button id="checkout" class="primary" disabled>Review order</button><div id="orders"></div></aside></main>
@@ -79,7 +82,8 @@ async function refresh(){
  const {profile:p,cart:c,orders}=state
  $('account').textContent=p.city+' · Profile'
  $('logout').hidden=false
- $('prefs').textContent=[p.diet,'₹'+p.budget+' limit',...p.allergens.map(a=>'No '+a)].join(' · ')
+ const rules=c.limits||{}
+ $('prefs').textContent=[...new Set([p.diet,rules.diet!=='nonveg'&&rules.diet,'₹'+Math.min(p.budget,rules.max_total??Infinity)+' limit',rules.max_eta&&rules.max_eta+' min max',...[...p.allergens,...(rules.exclude_allergens||[])].map(a=>'No '+a)].filter(Boolean))].join(' · ')
  $('items').replaceChildren()
  $('empty').hidden=!!c.total
  $('checkout').disabled=!c.total
@@ -132,7 +136,7 @@ async function events(){
  }catch{}
  if(!signal.aborted)setTimeout(events,4000)
 }
-async function chat(text,id){
+async function chat(text,id,offer){
  if(!state)return show('login')
  if(busy||!text.trim())return
  busy=true
@@ -143,13 +147,18 @@ async function chat(text,id){
  reset()
  let reply
  try{
- await stream(await api('chat',{text,confirmation_id,order_id:id||state.orders[0]?.order_id},true),e=>{
+ await stream(await api('chat',{text,confirmation_id,offer,order_id:id||state.orders[0]?.order_id},true),e=>{
  if(e.tool)message('↳ '+e.tool+'  '+e.args.join(' · '),'trace')
  if(e.word){reply??=message('');reply.textContent+=e.word;scrollChat()}
  if(e.done){
  pending=e.done.confirmation_id
  $('actions').hidden=!pending
- if($('speak').checked&&window.speechSynthesis)speechSynthesis.speak(new SpeechSynthesisUtterance(e.done.text))
+ if(e.done.offer){
+  const use=element($('feed'),'button','Use alternative')
+  use.onclick=()=>{if(!busy){use.disabled=true;chat('Use alternative',null,e.done.offer)}}
+  scrollChat()
+ }
+ if($('speak').checked)readReply(e.done.text)
  }
  })
  await refresh()
@@ -159,10 +168,31 @@ async function chat(text,id){
 $('compose').onsubmit=e=>{e.preventDefault();chat($('prompt').value)}
 for(const b of $('choices').children)b.onclick=()=>chat(b.textContent)
 for(const key of ['yes','no','checkout'])$(key).onclick=()=>chat(key)
+function readReply(text){
+ if(!window.speechSynthesis){$('voice').textContent='Read-aloud unavailable';return}
+ speechSynthesis.cancel()
+ const speech=new SpeechSynthesisUtterance(text)
+ speech.lang='en-IN'
+ speech.onstart=()=>$('voice').textContent='Speaking…'
+ speech.onend=()=>$('voice').textContent='Read aloud complete'
+ speech.onerror=()=>$('voice').textContent='Speech unavailable'
+ speechSynthesis.speak(speech)
+}
+$('speak').onchange=()=>{if($('speak').checked)readReply('Twiggy Genie is ready.');else{window.speechSynthesis?.cancel();$('voice').textContent=''}}
 const Speech=window.SpeechRecognition||window.webkitSpeechRecognition
+function showTranscript(text){
+ $('prompt').value=text.trim()
+ $('voice').textContent='Review your words before sending'
+}
+$('example').onclick=()=>showTranscript('mujhe teekha khana 300 ke andar')
 $('mic').hidden=!Speech
 $('mic').onclick=()=>{
- const s=new Speech();s.lang='en-IN';s.onresult=e=>$('prompt').value=e.results[0][0].transcript;s.start()
+ const s=new Speech()
+ s.lang='en-IN'
+ s.onstart=()=>$('voice').textContent='Listening…'
+ s.onerror=()=>$('voice').textContent='Could not hear you. Type instead.'
+ s.onresult=e=>showTranscript(e.results[0][0].transcript)
+ s.start()
 }
 api('options').then(async o=>{
  for(const k of ['city','diet'])for(const v of k==='city'?o.cities:o.diets)fields[k].add(new Option(v,v))
