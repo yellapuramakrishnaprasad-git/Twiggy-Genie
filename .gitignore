@@ -1,0 +1,5 @@
+*.sqlite*
+.env*
+node_modules/
+*.log
+twiggy_genie_v1/*.csv
